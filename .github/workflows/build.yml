@@ -35,11 +35,25 @@ jobs:
           sed -i 's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g' app/build.gradle.kts
           sed -i 's/jvmTarget = "1.8"/jvmTarget = "17"/g' app/build.gradle.kts
 
-      - name: Build APK with detailed errors
+      - name: Build and save error log
         working-directory: MohadherAndroid
-        run: gradle assembleDebug --stacktrace --info
+        run: |
+          set +e
+          gradle assembleDebug --stacktrace --info > build-log.txt 2>&1
+          RESULT=$?
+          grep -n -A 8 -B 3 -E '(^e: |^> Task .* FAILED|What went wrong:|Compilation error)' build-log.txt || tail -n 100 build-log.txt
+          exit $RESULT
+
+      - name: Upload diagnostic log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mohadher-error-log
+          path: MohadherAndroid/build-log.txt
+          if-no-files-found: ignore
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: mohadher-debug-apk
